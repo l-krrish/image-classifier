@@ -8,4 +8,4 @@ matplotlib
 pillow
 scikit-learn
 grad-cam
-gdown
+huggingface_hub
