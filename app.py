@@ -33,7 +33,7 @@ if not os.path.exists(MODEL_PATH):
     os.makedirs('model', exist_ok=True)
     print("Downloading model from Hugging Face...")
     hf_hub_download(
-        repo_id="l-krrish/intel-image-classifier",
+        repo_id="l-krrish/intel-image-classifier-model",
         filename="resnet50_intel.pt",
         local_dir="model"
     )
