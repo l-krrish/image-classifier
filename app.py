@@ -17,25 +17,27 @@ from datetime import datetime
 from pytorch_grad_cam import GradCAM
 from pytorch_grad_cam.utils.image import show_cam_on_image
 from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
-import gdown
-
+from huggingface_hub import hf_hub_download
 
 app = Flask(__name__)
-MODEL_PATH = 'model/resnet50_intel.pt'
 
-if not os.path.exists(MODEL_PATH):
-    os.makedirs('model', exist_ok=True)
-    print("Downloading model...")
-    gdown.download(
-        'https://drive.google.com/uc?id=1pqvREwC8hL0ROgB6rrSzj6UipVCIWHJW',
-        MODEL_PATH,
-        quiet=False
-    )
 # ── Config ──────────────────────────────────────────
 UPLOAD_FOLDER = 'static/uploads'
 MODEL_PATH    = 'model/resnet50_intel.pt'
 HISTORY_CSV   = 'data/prediction_history.csv'
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+os.makedirs('data', exist_ok=True)
+
+# ── Download Model if not present ───────────────────
+if not os.path.exists(MODEL_PATH):
+    os.makedirs('model', exist_ok=True)
+    print("Downloading model from Hugging Face...")
+    hf_hub_download(
+        repo_id="l-krrish/intel-image-classifier",
+        filename="resnet50_intel.pt",
+        local_dir="model"
+    )
+    print("Model downloaded!")
 
 # ── Load Model ───────────────────────────────────────
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -72,12 +74,10 @@ def generate_gradcam(image_pil, predicted_idx):
     targets = [ClassifierOutputTarget(predicted_idx)]
     grayscale_cam = cam(input_tensor=tensor, targets=targets)[0]
 
-    # Convert PIL to numpy for overlay
     img_resized = image_pil.resize((150, 150))
     img_np = np.array(img_resized).astype(np.float32) / 255.0
     visualization = show_cam_on_image(img_np, grayscale_cam, use_rgb=True)
 
-    # Side by side: original + heatmap
     fig, axes = plt.subplots(1, 2, figsize=(8, 4))
     axes[0].imshow(img_resized)
     axes[0].set_title('Original', fontsize=12)
@@ -90,7 +90,6 @@ def generate_gradcam(image_pil, predicted_idx):
     plt.suptitle(f'Model focused on: {idx_to_class[predicted_idx]}', fontsize=13)
     plt.tight_layout()
 
-    # Convert to base64 string to embed in HTML
     buf = io.BytesIO()
     plt.savefig(buf, format='png', bbox_inches='tight')
     buf.seek(0)
@@ -142,9 +141,7 @@ def predict():
     confidence      = probs[top_idx].item()
     all_probs       = {idx_to_class[i]: round(probs[i].item(), 4) for i in range(len(idx_to_class))}
 
-    # Generate Grad-CAM
     gradcam_b64 = generate_gradcam(image, top_idx)
-
     save_to_history(file.filename, predicted_class, confidence)
 
     return jsonify({
@@ -159,7 +156,6 @@ def history():
     if os.path.exists(HISTORY_CSV):
         df = pd.read_csv(HISTORY_CSV)
         records = df.to_dict(orient='records')
-        # Class distribution for chart
         class_counts = df['predicted_class'].value_counts().to_dict()
     else:
         records = []
@@ -167,4 +163,5 @@ def history():
     return render_template('history.html', records=records, class_counts=json.dumps(class_counts))
 
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    port = int(os.environ.get('PORT', 7860))
+    app.run(debug=False, host='0.0.0.0', port=port)
