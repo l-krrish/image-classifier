@@ -27,7 +27,7 @@ if not os.path.exists(MODEL_PATH):
     os.makedirs('model', exist_ok=True)
     print("Downloading model...")
     gdown.download(
-        'https://drive.google.com/file/d/1pqvREwC8hL0ROgB6rrSzj6UipVCIWHJW/view?usp=sharing',
+        'https://drive.google.com/uc?id=1pqvREwC8hL0ROgB6rrSzj6UipVCIWHJW',
         MODEL_PATH,
         quiet=False
     )
