@@ -1,0 +1,5 @@
+model/resnet50_intel.pt
+data/
+static/uploads/
+venv/
+__pycache__/

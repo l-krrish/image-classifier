@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Prediction History</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, sans-serif; background: #f0f2f5; color: #333; }
+        .navbar { background: #1a1a2e; color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        .navbar a { color: white; text-decoration: none; margin-left: 1.5rem; opacity: 0.85; }
+        .navbar a:hover { opacity: 1; }
+        .hero { background: linear-gradient(135deg, #1a1a2e, #4f46e5); color: white; padding: 2.5rem 2rem; text-align: center; }
+        .hero h1 { font-size: 2rem; }
+        .container { max-width: 900px; margin: 2.5rem auto; padding: 0 1rem; }
+        .card { background: white; border-radius: 16px; padding: 2rem; box-shadow: 0 2px 12px rgba(0,0,0,0.06); margin-bottom: 1.5rem; }
+        .section-title { font-size: 1rem; font-weight: 600; color: #444; margin-bottom: 1.25rem; }
+        .chart-wrap { max-width: 400px; margin: 0 auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #1a1a2e; color: white; padding: 0.85rem 1rem; text-align: left; font-weight: 500; }
+        th:first-child { border-radius: 8px 0 0 0; }
+        th:last-child  { border-radius: 0 8px 0 0; }
+        td { padding: 0.8rem 1rem; border-bottom: 1px solid #f0f0f0; font-size: 0.95rem; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: #fafafe; }
+        .badge { background: #4f46e5; color: white; padding: 0.2rem 0.75rem; border-radius: 20px; font-size: 0.82rem; text-transform: capitalize; }
+        .empty { text-align: center; padding: 3rem; color: #aaa; font-size: 1rem; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <strong>🔍 Intel Image Classifier</strong>
+        <div>
+            <a href="/">Classify</a>
+            <a href="/history">History</a>
+        </div>
+    </nav>
+
+    <div class="hero">
+        <h1>Prediction History</h1>
+    </div>
+
+    <div class="container">
+        {% if records %}
+        <div class="card">
+            <p class="section-title">Predictions by Class</p>
+            <div class="chart-wrap">
+                <canvas id="classChart"></canvas>
+            </div>
+        </div>
+
+        <div class="card">
+            <p class="section-title">All Predictions</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Filename</th>
+                        <th>Predicted Class</th>
+                        <th>Confidence</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in records|reverse %}
+                    <tr>
+                        <td>{{ r.timestamp }}</td>
+                        <td>{{ r.filename }}</td>
+                        <td><span class="badge">{{ r.predicted_class }}</span></td>
+                        <td>{{ "%.1f"|format(r.confidence * 100) }}%</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <script>
+            const classCounts = {{ class_counts | safe }};
+            const ctx = document.getElementById('classChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(classCounts),
+                    datasets: [{
+                        data: Object.values(classCounts),
+                        backgroundColor: ['#4f46e5','#06b6d4','#10b981','#f59e0b','#ef4444','#8b5cf6'],
+                        borderWidth: 2,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        </script>
+        {% else %}
+        <div class="card">
+            <div class="empty">No predictions yet. <a href="/" style="color:#4f46e5">Go classify some images!</a></div>
+        </div>
+        {% endif %}
+    </div>
+</body>
+</html>

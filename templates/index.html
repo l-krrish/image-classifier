@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Classifier</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, sans-serif; background: #f0f2f5; color: #333; }
+        .navbar { background: #1a1a2e; color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        .navbar a { color: white; text-decoration: none; margin-left: 1.5rem; opacity: 0.85; }
+        .navbar a:hover { opacity: 1; }
+        .hero { background: linear-gradient(135deg, #1a1a2e, #4f46e5); color: white; padding: 3rem 2rem; text-align: center; }
+        .hero h1 { font-size: 2.5rem; margin-bottom: 0.5rem; }
+        .hero p { opacity: 0.85; font-size: 1.1rem; }
+        .container { max-width: 850px; margin: 2.5rem auto; padding: 0 1rem; }
+        .card { background: white; border-radius: 16px; padding: 2rem; box-shadow: 0 2px 12px rgba(0,0,0,0.06); margin-bottom: 1.5rem; }
+        .upload-box { border: 2px dashed #d0d0d0; border-radius: 12px; padding: 3rem; text-align: center; cursor: pointer; transition: all 0.2s; }
+        .upload-box:hover { border-color: #4f46e5; background: #fafafe; }
+        .upload-box input { display: none; }
+        .upload-box label { cursor: pointer; font-size: 1rem; color: #4f46e5; font-weight: 600; }
+        .upload-icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
+        .preview { margin-top: 1.5rem; display: none; text-align: center; }
+        .preview img { max-width: 100%; max-height: 280px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .btn { background: #4f46e5; color: white; border: none; padding: 0.85rem 2rem; border-radius: 10px; font-size: 1rem; cursor: pointer; margin-top: 1.25rem; width: 100%; font-weight: 600; transition: background 0.2s; }
+        .btn:hover { background: #4338ca; }
+        .loading { display: none; text-align: center; padding: 1rem; color: #666; font-size: 1rem; }
+        .spinner { display: inline-block; width: 20px; height: 20px; border: 3px solid #e0e0e0; border-top-color: #4f46e5; border-radius: 50%; animation: spin 0.8s linear infinite; margin-right: 0.5rem; vertical-align: middle; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .result { display: none; }
+        .result-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
+        .badge { background: #4f46e5; color: white; padding: 0.4rem 1.2rem; border-radius: 20px; font-size: 1.2rem; text-transform: capitalize; font-weight: 600; }
+        .confidence { color: #666; font-size: 1rem; }
+        .prob-bar { margin-top: 0.25rem; }
+        .prob-row { display: flex; align-items: center; margin-bottom: 0.6rem; }
+        .prob-label { width: 90px; text-transform: capitalize; font-size: 0.9rem; color: #555; }
+        .bar-bg { flex: 1; background: #f0f0f0; border-radius: 6px; height: 12px; margin: 0 0.75rem; }
+        .bar-fill { background: linear-gradient(90deg, #4f46e5, #7c73f1); height: 12px; border-radius: 6px; transition: width 0.6s ease; }
+        .bar-fill.top { background: linear-gradient(90deg, #4f46e5, #06b6d4); }
+        .prob-val { width: 48px; font-size: 0.85rem; color: #666; text-align: right; font-weight: 500; }
+        .gradcam { margin-top: 1rem; text-align: center; }
+        .gradcam img { max-width: 100%; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .gradcam p { color: #666; font-size: 0.9rem; margin-bottom: 0.75rem; }
+        .section-title { font-size: 1rem; font-weight: 600; color: #444; margin-bottom: 1rem; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <strong>🔍 Intel Image Classifier</strong>
+        <div>
+            <a href="/">Classify</a>
+            <a href="/history">History</a>
+        </div>
+    </nav>
+
+    <div class="hero">
+        <h1>Image Classifier</h1>
+        <p>Powered by ResNet-50 fine-tuned on the Intel Image Classification dataset</p>
+    </div>
+
+    <div class="container">
+        <div class="card">
+            <div class="upload-box" id="uploadBox">
+                <input type="file" id="fileInput" accept="image/*">
+                <div class="upload-icon">📁</div>
+                <label for="fileInput">Click to upload an image</label>
+                <p style="color:#aaa; font-size:0.85rem; margin-top:0.4rem">PNG, JPG, JPEG supported</p>
+            </div>
+            <div class="preview" id="preview">
+                <img id="previewImg" src="" alt="Preview">
+            </div>
+            <button class="btn" id="predictBtn" onclick="predict()" style="display:none">🔍 Classify Image</button>
+            <div class="loading" id="loading">
+                <span class="spinner"></span> Classifying your image...
+            </div>
+        </div>
+
+        <div class="card result" id="result">
+            <p class="section-title">Prediction</p>
+            <div class="result-header">
+                <span class="badge" id="predictedClass"></span>
+                <span class="confidence" id="confidenceText"></span>
+            </div>
+            <p class="section-title">Class Probabilities</p>
+            <div class="prob-bar" id="probBars"></div>
+        </div>
+
+        <div class="card result" id="gradcamCard">
+            <p class="section-title">Grad-CAM Explainability</p>
+            <div class="gradcam">
+                <p>The heatmap shows which regions of the image influenced the model's prediction most.</p>
+                <img id="gradcamImg" src="" alt="Grad-CAM">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('previewImg').src = e.target.result;
+                document.getElementById('preview').style.display = 'block';
+                document.getElementById('predictBtn').style.display = 'block';
+                document.getElementById('result').style.display = 'none';
+                document.getElementById('gradcamCard').style.display = 'none';
+            };
+            reader.readAsDataURL(file);
+        });
+
+        async function predict() {
+            const file = document.getElementById('fileInput').files[0];
+            if (!file) return;
+
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('predictBtn').style.display = 'none';
+            document.getElementById('result').style.display = 'none';
+            document.getElementById('gradcamCard').style.display = 'none';
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            const response = await fetch('/predict', { method: 'POST', body: formData });
+            const data = await response.json();
+
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('predictBtn').style.display = 'block';
+            document.getElementById('predictedClass').textContent = data.predicted_class;
+            document.getElementById('confidenceText').textContent = `Confidence: ${data.confidence}%`;
+
+            // Probability bars
+            const probBars = document.getElementById('probBars');
+            probBars.innerHTML = '';
+            const sorted = Object.entries(data.all_probabilities).sort((a, b) => b[1] - a[1]);
+            sorted.forEach(([cls, prob], i) => {
+                const pct = (prob * 100).toFixed(1);
+                probBars.innerHTML += `
+                    <div class="prob-row">
+                        <span class="prob-label">${cls}</span>
+                        <div class="bar-bg"><div class="bar-fill ${i === 0 ? 'top' : ''}" style="width:${pct}%"></div></div>
+                        <span class="prob-val">${pct}%</span>
+                    </div>`;
+            });
+
+            // Grad-CAM
+            document.getElementById('gradcamImg').src = 'data:image/png;base64,' + data.gradcam_image;
+
+            document.getElementById('result').style.display = 'block';
+            document.getElementById('gradcamCard').style.display = 'block';
+        }
+    </script>
+</body>
+</html>
